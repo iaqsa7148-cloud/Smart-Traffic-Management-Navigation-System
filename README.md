@@ -1,91 +1,119 @@
-# Smart Traffic Management & Navigation System — Full Project (Frontend + Backend)
+# Smart Traffic Management & Navigation System
 
-Ek hi ZIP, dono hisse alag folders mein:
+A Data Structures & Algorithms course project. The app models a city as a weighted graph and uses classic data structures to solve two problems: **finding the best route** between two locations, and **deciding which approach of an intersection gets the green light**.
+
+**Tech stack:** React · TypeScript · TanStack Start (Vite) · Tailwind CSS · Supabase
+
+---
+
+## Features
+
+- **Route Planner:** Dijkstra, A* and BFS on a graph of 19 intersections and 36 roads, by shortest distance or fastest live-traffic time, with step-by-step exploration animation.
+- **Signal Control:** four-way intersection simulation with fixed-time vs. adaptive control and automatic emergency-vehicle pre-emption.
+- **Location search:** instant autocomplete using a trie.
+- **Analytics & DSA Explorer:** benchmarks of all algorithms and interactive heap, queue and trie visualisations.
+- **Accounts:** sign up, sign in or guest access; users can save their routes.
+
+## Data structures and algorithms used
+
+All structures are implemented from scratch (no external algorithm libraries).
+
+| Structure / algorithm | Used for | Complexity |
+|---|---|---|
+| Graph (adjacency list) | City road network | O(V + E) space |
+| Binary min-heap | Priority queue for Dijkstra and A* | push / pop O(log n) |
+| Max-heap | Choosing the next green lane | O(log n) |
+| Circular queue | Vehicles waiting in each lane, BFS | O(1) enqueue / dequeue |
+| Trie | Location autocomplete | O(p) for prefix length p |
+| Hash map | Fast road and node lookup | O(1) average |
+| Dijkstra | Shortest weighted path | O((V + E) log V) |
+| A* | Shortest path guided by a heuristic | O((V + E) log V), fewer nodes explored |
+| BFS | Fewest road segments (baseline) | O(V + E) |
+
+## Project structure
 
 ```
 smart-traffic-full/
-├── README.md          ← yeh file
-├── frontend/          ← poori website (screens, design, algorithms)
-└── backend/           ← database, security rules, login logic, server setup
+├── README.md
+├── frontend/          # the web application
+└── backend/           # database, security rules, auth logic, DSA engine copy
 ```
 
----
+### frontend/
 
-## 1. frontend/ — website ka poora code
-
-Yeh ek chalane-layak TanStack Start (React + Vite) project hai.
-
-| Folder / file | Kya hai |
+| Folder / file | Description |
 |---|---|
-| `src/routes/` | Har screen ka code: home, features, about, login/signup, dashboard, route planner, signals, algorithms, analytics, profile |
-| `src/routes/_authenticated/` | Sirf login ke baad khulne wali screens (gate `route.tsx` mein hai) |
-| `src/routes/auth.tsx` | Sign in, sign up, guest login |
-| `src/components/` | Map, signal view, navigation bar, logo, buttons waghera |
-| `src/lib/dsa/` | Algorithm logic: graph (Dijkstra, A*), heap, queue, trie, signal timing |
-| `src/lib/dsa/dsa.test.ts` | 9 tests (algorithm ka test) |
-| `src/styles.css` | Dark control-center design, colors, fonts |
-| `src/assets/` | Hero aur login screen ki images |
-| `drizzle/` | Database ka schema + migration (backend se same) |
-| `.env` | Backend ka address aur public key — login yahan se chalta hai |
+| `src/routes/` | One file per page: home, features, about, sign in / sign up, dashboard, route planner, signals, algorithms, analytics, profile |
+| `src/routes/_authenticated/` | Pages that open only after login (the gate is in `route.tsx`) |
+| `src/components/` | Map, intersection view, navigation bar, logo and UI components |
+| `src/lib/dsa/` | **Core DSA code:** `graph.ts` (Dijkstra, A*, BFS), `heap.ts`, `queue.ts`, `trie.ts`, `signals.ts`, plus `dsa.test.ts` |
+| `src/styles.css` | Dark control-centre theme |
+| `drizzle/` | Database schema and migration |
 
-### Chalane ka tareeqa
+### backend/
+
+| Folder / file | Description |
+|---|---|
+| `database/schema.sql` | Both tables, Row Level Security policies, and an automatic profile on sign-up |
+| `database/migrations/` | The same setup as a versioned migration |
+| `auth/` | Sign up / sign in / guest login logic and the gate that protects signed-in pages |
+| `integrations/supabase/` | Code that connects the website to the backend |
+| `hooks/` | Session and profile helpers |
+| `algorithms/` | Copy of the DSA engine and its tests |
+| `config/` | Server start-up and settings |
+| `.env.example` | Template of the required environment variables |
+
+## Getting started
+
+### 1. Run the frontend
 
 ```bash
 cd frontend
-bun install        # ya: npm install
-bun run dev        # ya: npm run dev
+bun install        # or: npm install
+bun run dev        # or: npm run dev
 ```
 
-Terminal jo local address dikhaye (jaise `http://localhost:8080`) usay browser mein kholen.
+Open the local address printed in the terminal (for example `http://localhost:8080`).
 
-Doosre commands:
+### 2. Set up environment variables
+
+The `.env` file is **not** stored in this repository. Create `frontend/.env` by copying `backend/.env.example`, then fill in your own values:
+
+```
+VITE_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=your-public-anon-key
+VITE_SUPABASE_PROJECT_ID=your-project-id
+```
+
+### 3. Set up your own backend (Supabase)
+
+1. Create a new Supabase project.
+2. Open the SQL editor and run `backend/database/schema.sql`.
+3. Put the project's URL, public key and project ID into `frontend/.env`.
+
+### Other commands
 
 ```bash
-bun run build      # website ka final version banata hai
-bun run test       # algorithm tests chalata hai
-bun run lint       # code check
+bun run build      # production build
+bun run test       # run the algorithm tests
+bun run lint       # check code style
 ```
 
----
+## Database
 
-## 2. backend/ — database aur login ka code
+- **`profiles`:** one row per user (display name, guest flag). Created automatically on sign-up.
+- **`saved_routes`:** routes saved from the Route Planner (start, destination, algorithm, distance, ETA, nodes explored, path).
 
-| Folder / file | Kya hai |
-|---|---|
-| `database/schema.sql` | Dono tables + security rules + signup par automatic profile |
-| `database/migrations/` | Wahi setup migration file ke roop mein |
-| `database/schema.ts` | Drizzle ke liye table definition |
-| `auth/login-signup-guest.tsx` | Sign up / sign in / guest login ka logic |
-| `auth/protected-screens-gate.tsx` | Login ke bina protected screens band |
-| `integrations/supabase/` | Website se backend jorne wali files |
-| `hooks/` | Profile aur session padhne ka code |
-| `algorithms/` | Dijkstra, A*, heap, queue, trie, signal timing + tests |
-| `config/` | Server setup (`start.ts`) aur settings (`config.toml`) |
-| `.env.example` | Kaun kaun si settings chahiye hoti hain |
+Row Level Security ensures each user can read and change only their own rows.
 
-`backend/README.md` mein setup steps bare mein likhe hain.
+## Limitations
 
-### Database kya save karta hai
+- The map and congestion values are simulated (seeded and reproducible), not live sensor data.
+- Roads are undirected and have no turn penalties or one-way rules.
+- The signal simulator models a single isolated four-way intersection.
 
-- `profiles` — har user ka naam, aur guest ya nahi
-- `saved_routes` — Route Planner mein save kiye gaye raaste
+## Future work
 
-Security: har user sirf apna profile aur apne raaste dekh ya badal sakta hai.
-
----
-
-## 3. Dono ko saath chalanā
-
-`frontend/.env` mein pehle se aapke live backend ka address aur public key hai, isliye
-`bun run dev` chalate hi login, sign up aur guest login kaam karenge.
-
-Naya backend banana ho to `backend/database/schema.sql` ko database mein chalayein,
-phir `frontend/.env` ke teen values naye backend ke hisaab se badal dein.
-
----
-
-## 4. ZIP mein kya Nahi hai
-
-- `node_modules` (libraries) — `bun install` se wapas aa jati hain
-- Koi bhi private key ya password — sirf public key hai
-- Aapke live database ke users aur unke save kiye raaste — woh backend par hain
+- Real road networks (OpenStreetMap) and live traffic feeds.
+- Coordinated signals across several intersections.
+- Congestion prediction from historical data.
