@@ -13,26 +13,26 @@ export interface Car {
   emergency: boolean;
 }
 
-export interface SimState {
-  tick: number;
-  queues: Record<Dir, Queue<Car>>;
-  green: Dir;
-  phaseTicks: number;
-  served: number;
+export interface SimState { //konsi halat mei 
+  tick: number; //konsa qadam pe  
+  queues: Record<Dir, Queue<Car>>; //abhi kaunsi taraf green hai 
+  green: Dir; //kaunsi taraf green hai 
+  phaseTicks: number; //is green ko kitna tick hoga 
+  served: number;//kitni gariya nikal gayi 
   totalWait: number;
-  maxQueue: number;
+  maxQueue: number; //ab tak ki sab se lambi queue 
   nextId: number;
-  strategy: Strategy;
-  emergenciesCleared: number;
+  strategy: Strategy; //fixed ya adaptive choose krna
+  emergenciesCleared: number; //kitni emergency gariya nikal gayi 
 }
 
-export const FIXED_GREEN = 6;
-export const MIN_GREEN = 2;
+export const FIXED_GREEN = 6; //fixed mei green 
+export const MIN_GREEN = 2; //adaptive mei green min
 export const MAX_GREEN = 10;
 export const DISCHARGE_PER_TICK = 2;
 export const LANE_WEIGHT: Record<Dir, number> = { N: 1.35, E: 0.75, S: 1.05, W: 0.55 };
 
-export function createSim(strategy: Strategy): SimState {
+export function createSim(strategy: Strategy): SimState { //new chock banana kaliya 
   return {
     tick: 0,
     queues: { N: new Queue(), E: new Queue(), S: new Queue(), W: new Queue() },
@@ -47,7 +47,7 @@ export function createSim(strategy: Strategy): SimState {
   };
 }
 
-export function lanePriority(q: Queue<Car>, tick: number): number {
+export function lanePriority(q: Queue<Car>, tick: number): number { //ek lana ka priority score 
   const items = q.toArray();
   if (items.length === 0) return 0;
   const emergency = items.some((c) => c.emergency) ? 1000 : 0;
@@ -56,13 +56,13 @@ export function lanePriority(q: Queue<Car>, tick: number): number {
 }
 
 /** Builds the priority heap the adaptive controller uses to pick the next green. */
-export function buildPriorityHeap(s: SimState): MaxHeap<Dir> {
+export function buildPriorityHeap(s: SimState): MaxHeap<Dir> { //4 lanes ko max-heap main dalta hai 
   const heap = new MaxHeap<Dir>();
   for (const d of DIRS) heap.push(d, lanePriority(s.queues[d], s.tick));
   return heap;
 }
 
-function chooseNext(s: SimState): Dir {
+function chooseNext(s: SimState): Dir { //next green kisko dei 
   if (s.strategy === "fixed") {
     return DIRS[(DIRS.indexOf(s.green) + 1) % DIRS.length]!;
   }
@@ -71,7 +71,7 @@ function chooseNext(s: SimState): Dir {
   return top.key > 0 ? top.value : s.green;
 }
 
-function shouldSwitch(s: SimState): boolean {
+function shouldSwitch(s: SimState): boolean { //green abhi badalna hai ka nhi 
   if (s.strategy === "fixed") return s.phaseTicks >= FIXED_GREEN;
   const cur = s.queues[s.green];
   const emergencyElsewhere = DIRS.some(
@@ -87,7 +87,7 @@ function shouldSwitch(s: SimState): boolean {
 }
 
 /** Advances the simulation by one tick. `rand` returns [0,1). Mutates and returns state. */
-export function step(s: SimState, arrivalRate: number, rand: () => number): SimState {
+export function step(s: SimState, arrivalRate: number, rand: () => number): SimState { //ak tick ko aga barhana kaliya 
   s.tick++;
   // Arrivals
   for (const d of DIRS) {
@@ -117,14 +117,14 @@ export function step(s: SimState, arrivalRate: number, rand: () => number): SimS
   return s;
 }
 
-export function addEmergency(s: SimState, dir: Dir): void {
+export function addEmergency(s: SimState, dir: Dir): void { //emergency gari bhejna 
   s.queues[dir].enqueue({ id: s.nextId++, arrivedAt: s.tick, emergency: true });
 }
 
-export function avgWait(s: SimState): number {
+export function avgWait(s: SimState): number { //average waiting time per vehical 
   return s.served ? s.totalWait / s.served : 0;
 }
 
-export function totalQueued(s: SimState): number {
+export function totalQueued(s: SimState): number { //total cars count 
   return DIRS.reduce((sum, d) => sum + s.queues[d].size, 0);
 }

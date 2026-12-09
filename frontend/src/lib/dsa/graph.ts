@@ -1,51 +1,51 @@
-import { MinHeap } from "./heap";
-import { Queue } from "./queue";
-import { Trie } from "./trie";
+import { MinHeap } from "./heap";     // Dijkstra/A* ke liye
+import { Queue } from "./queue";      // BFS ke liye
+import { Trie } from "./trie";        // location search ke liye
 
-export type NodeKind = "hub" | "landmark" | "residential" | "commercial";
+export type NodeKind = "hub" | "landmark" | "residential" | "commercial"; // jagh ki qisam ho sakti hain
 
-export interface CityNode {
-  id: string;
-  name: string;
-  x: number;
-  y: number;
-  kind: NodeKind;
+export interface CityNode {           // ek jagah ka data (struct)
+  id: string;                         // chhota naam: "A", "B", ...
+  name: string;                       // poora naam: "International Airport"
+  x: number;                          // map par x position
+  y: number;                          // map par y position
+  kind: NodeKind;                     // qisam
 }
 
-export interface Road {
-  id: string;
-  from: string;
-  to: string;
-  lengthKm: number;
-  speedLimit: number; // km/h
-  lanes: number;
+export interface Road {               // ek sarak ka data 
+  id: string;                         // "r0", "r1", ...
+  from: string;                       // shuru ki jagah ka id
+  to: string;                         // aakhir ki jagah ka id
+  lengthKm: number;                   // lambai km mein
+  speedLimit: number;                 // rafter hadd km/h
+  lanes: number;                      // lanes ki tadaad
 }
 
-export interface Edge {
-  to: string;
-  roadId: string;
-  weight: number;
+export interface Edge {               // adjacency list ki ek entry: "yahan se is padosi tak"
+  to: string;                         // padosi ka id
+  roadId: string;                     // kaunsi sarak
+  weight: number;                     // is raaste ka kharch (km ya minutes)
 }
 
-export type Graph = Map<string, Edge[]>;
-export type WeightMode = "distance" | "time";
-export type Algorithm = "dijkstra" | "astar" | "bfs";
+export type Graph = Map<string, Edge[]>;  // GRAPH = har node id -> uske Edges ki list (adjacency list)
+export type WeightMode = "distance" | "time";           // 2 modes
+export type Algorithm = "dijkstra" | "astar" | "bfs";   // 3 algorithms
 
-export interface SearchResult {
-  algorithm: Algorithm;
-  found: boolean;
-  path: string[];
-  cost: number;
-  visited: string[];
-  explored: number;
-  timeMs: number;
+export interface SearchResult {       // algorithm ka result
+  algorithm: Algorithm;               // kaunsa chala
+  found: boolean;                     // raasta mila?
+  path: string[];                     // raasta: ["A","B","S"]
+  cost: number;                       // kul kharch
+  visited: string[];                  // kin nodes ko dekha (animation ke liye)
+  explored: number;                   // kitne nodes dekhe
+  timeMs: number;                     // kitna time laga
 }
 
 /** Map scale: 1 SVG unit = 0.02 km. */
-export const KM_PER_UNIT = 0.02;
-export const MAX_SPEED = 80;
+export const KM_PER_UNIT = 0.02;  // map ki 1 unit = 0.02 km (map ko km mein badalne ke liye)
+export const MAX_SPEED = 80;      // sab se zyada rafter (A* ke heuristic mein kaam aayegi)
 
-export const CITY_NODES: CityNode[] = [
+export const CITY_NODES: CityNode[] = [ //19 jgha ki list 
   { id: "A", name: "International Airport", x: 90, y: 90, kind: "hub" },
   { id: "B", name: "North Harbor", x: 300, y: 60, kind: "commercial" },
   { id: "C", name: "University Campus", x: 520, y: 95, kind: "landmark" },
@@ -67,8 +67,8 @@ export const CITY_NODES: CityNode[] = [
   { id: "S", name: "East Terminal", x: 950, y: 585, kind: "hub" },
 ];
 
-const ROAD_PAIRS: [string, string, number, number][] = [
-  // from, to, curvature (>=1), speed limit
+const ROAD_PAIRS: [string, string, number, number][] = [  //36 sarkon ki list 
+  // from, to, curvature (>=1), speed limit 
   ["A", "B", 1.08, 80], ["A", "F", 1.05, 60], ["B", "C", 1.1, 60], ["B", "G", 1.12, 50],
   ["C", "D", 1.04, 70], ["C", "H", 1.15, 50], ["C", "G", 1.06, 50], ["D", "E", 1.1, 70],
   ["D", "I", 1.05, 60], ["D", "H", 1.2, 50], ["E", "I", 1.08, 60], ["E", "N", 1.12, 70],
@@ -79,18 +79,18 @@ const ROAD_PAIRS: [string, string, number, number][] = [
   ["L", "Q", 1.1, 50], ["M", "N", 1.06, 60], ["M", "R", 1.12, 50], ["N", "S", 1.1, 70],
   ["O", "P", 1.06, 60], ["P", "Q", 1.04, 60], ["Q", "R", 1.05, 70], ["R", "S", 1.08, 80],
 ];
-
-export const NODE_BY_ID: Record<string, CityNode> = Object.fromEntries(
-  CITY_NODES.map((n) => [n.id, n]),
+//[kahan se, kahan tak, tedha-pan, rafter hadd].
+export const NODE_BY_ID: Record<string, CityNode> = Object.fromEntries( //id se node ka hash map 
+  CITY_NODES.map((n) => [n.id, n]),       // har node ko ["A", node] jodi bana do, phir object bana do
 );
 
-export function getNode(id: string): CityNode {
+export function getNode(id: string): CityNode {   //id se node lena(x,y,name)
   const n = NODE_BY_ID[id];
   if (!n) throw new Error(`Unknown location ${id}`);
   return n;
 }
 
-export function euclidKm(a: CityNode, b: CityNode): number {
+export function euclidKm(a: CityNode, b: CityNode): number { //do jgha ka beech seedhi doori (km)
   return Math.hypot(a.x - b.x, a.y - b.y) * KM_PER_UNIT;
 }
 
@@ -109,19 +109,19 @@ for (const r of CITY_ROADS) {
   ROAD_BY_PAIR.set(`${r.to}-${r.from}`, r);
 }
 
-export function roadBetween(a: string, b: string): Road | undefined {
+export function roadBetween(a: string, b: string): Road | undefined { //do nodes ka beech ki sarka 
   return ROAD_BY_PAIR.get(`${a}-${b}`);
 }
 
 /** Travel time in minutes for a road under a congestion factor (>= 1). */
-export function travelMinutes(road: Road, congestion = 1): number {
+export function travelMinutes(road: Road, congestion = 1): number {  //sarak par time 
   return (road.lengthKm / road.speedLimit) * 60 * Math.max(1, congestion);
 }
 
 export type Congestion = Record<string, number>;
 
 /** Deterministic PRNG so simulations are reproducible. */
-export function mulberry32(seed: number) {
+export function mulberry32(seed: number) {  //seeded random generator , for result reproducible 
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -133,7 +133,7 @@ export function mulberry32(seed: number) {
 }
 
 /** Congestion factor per road in [1, 3]; rush hour pushes central roads up. */
-export function generateCongestion(seed: number, rushHour = false): Congestion {
+export function generateCongestion(seed: number, rushHour = false): Congestion {  //har sarak par traffic factor kitna hai 
   const rand = mulberry32(seed);
   const out: Congestion = {};
   for (const r of CITY_ROADS) {
@@ -149,7 +149,7 @@ export function generateCongestion(seed: number, rushHour = false): Congestion {
   return out;
 }
 
-export function buildGraph(mode: WeightMode, congestion: Congestion = {}): Graph {
+export function buildGraph(mode: WeightMode, congestion: Congestion = {}): Graph {   //adjancey list banata hai
   const g: Graph = new Map(CITY_NODES.map((n) => [n.id, [] as Edge[]]));
   for (const r of CITY_ROADS) {
     const weight = mode === "distance" ? r.lengthKm : travelMinutes(r, congestion[r.id] ?? 1);
@@ -183,42 +183,46 @@ function pathCost(g: Graph, path: string[]): number {
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 /** Dijkstra with a binary min-heap: O((V + E) log V). */
+//"Finds the minimum-weight path using a binary min-heap."
+//Sab se kam weight wala raasta
 export function dijkstra(g: Graph, start: string, goal: string): SearchResult {
-  const t0 = now();
-  const dist = new Map<string, number>([[start, 0]]);
-  const prev = new Map<string, string>();
-  const done = new Set<string>();
-  const visited: string[] = [];
-  const pq = new MinHeap<string>();
-  pq.push(start, 0);
-  while (!pq.isEmpty()) {
-    const { value: u, key: d } = pq.pop()!;
-    if (done.has(u)) continue;
-    done.add(u);
-    visited.push(u);
-    if (u === goal) break;
-    for (const e of g.get(u) ?? []) {
-      const nd = d + e.weight;
-      if (nd < (dist.get(e.to) ?? Infinity)) {
-        dist.set(e.to, nd);
-        prev.set(e.to, u);
-        pq.push(e.to, nd);
+  const t0 = now();                                  // shuru ka waqt
+  const dist = new Map<string, number>([[start, 0]]);// start tak kharch 0
+  const prev = new Map<string, string>();            // kis se aaye
+  const done = new Set<string>();                    // final ho chuke nodes
+  const visited: string[] = [];                      // dekhne ki tarteeb (animation ke liye)
+  const pq = new MinHeap<string>();                  // min-heap (frontier)
+  pq.push(start, 0);                                 // start ko heap mein, key = 0
+  while (!pq.isEmpty()) {                            // jab tak heap khali na ho
+    const { value: u, key: d } = pq.pop()!;          // sab se sasta node nikalo: u = node, d = kharch
+    if (done.has(u)) continue;                       // pehle hi final ho chuka? chhor do (puraani entry)
+    done.add(u);                                     // ab ye final hai
+    visited.push(u);                                 // dekhe gaye nodes mein likho
+    if (u === goal) break;                           // goal mil gaya, ruk jao (early stop)
+    for (const e of g.get(u) ?? []) {                // u ke har padosi e ke liye
+      const nd = d + e.weight;                       // naya kharch: abhi tak + is sarak ka
+      if (nd < (dist.get(e.to) ?? Infinity)) {       // kya ye pehle se behtar hai?
+        dist.set(e.to, nd);                          // behtar kharch likh do
+        prev.set(e.to, u);                           // is tak u se aaye
+        pq.push(e.to, nd);                           // heap mein dalo (naye kharch ke saath)
       }
     }
   }
-  const path = done.has(goal) ? reconstruct(prev, start, goal) : [];
+  const path = done.has(goal) ? reconstruct(prev, start, goal) : []; // goal final hua to raasta banao
   return {
     algorithm: "dijkstra",
-    found: path.length > 0,
-    path,
-    cost: dist.get(goal) ?? Infinity,
-    visited,
-    explored: visited.length,
-    timeMs: now() - t0,
+    found: path.length > 0,                          // raasta mila ya nahi
+    path,                                            // raasta
+    cost: dist.get(goal) ?? Infinity,                // kul kharch (na mile to Infinity)
+    visited,                                         // dekhe gaye nodes
+    explored: visited.length,                        // kitne node dekhe
+    timeMs: now() - t0,                              // kitna waqt laga
   };
 }
 
 /** A* with an admissible straight-line heuristic. Same worst case as Dijkstra, explores fewer nodes. */
+//Wahi raasta, kam nodes dekh kar
+//"Dijkstra guided by an admissible straight-line heuristic."
 export function aStar(g: Graph, start: string, goal: string, mode: WeightMode): SearchResult {
   const t0 = now();
   const goalNode = getNode(goal);
@@ -262,6 +266,8 @@ export function aStar(g: Graph, start: string, goal: string, mode: WeightMode): 
 }
 
 /** Breadth-first search: fewest intersections (hops), ignores weights. O(V + E). */
+//Sab se kam sarkon wala raasta
+//"Finds the path with fewest roads using a FIFO queue, ignoring weights.
 export function bfs(g: Graph, start: string, goal: string): SearchResult {
   const t0 = now();
   const prev = new Map<string, string>();
@@ -293,7 +299,7 @@ export function bfs(g: Graph, start: string, goal: string): SearchResult {
   };
 }
 
-export function runAlgorithm(
+export function runAlgorithm( //name se algorithm chunta hai 
   algo: Algorithm,
   g: Graph,
   start: string,
@@ -306,7 +312,7 @@ export function runAlgorithm(
 }
 
 /** Real-world distance (km) and ETA (min) of a path under current congestion. */
-export function routeSummary(path: string[], congestion: Congestion) {
+export function routeSummary(path: string[], congestion: Congestion) { // rasta ka real Km aur ETA compute krna 
   let km = 0;
   let minutes = 0;
   for (let i = 0; i < path.length - 1; i++) {
@@ -318,7 +324,7 @@ export function routeSummary(path: string[], congestion: Congestion) {
   return { km, minutes };
 }
 
-export const ALGORITHM_INFO: Record<
+export const ALGORITHM_INFO: Record< //Algorithms ke naam aur complexity ka text , 
   Algorithm,
   { name: string; short: string; time: string; space: string; structure: string; optimal: string }
 > = {
@@ -349,7 +355,7 @@ export const ALGORITHM_INFO: Record<
 };
 
 let cachedTrie: Trie | null = null;
-export function locationTrie(): Trie {
+export function locationTrie(): Trie { //Builds the location trie once and reuses it.
   if (!cachedTrie) {
     cachedTrie = new Trie();
     for (const n of CITY_NODES) cachedTrie.insert(n.name, n.id);
@@ -357,8 +363,8 @@ export function locationTrie(): Trie {
   return cachedTrie;
 }
 
-export function congestionLevel(c: number): "low" | "medium" | "high" {
-  if (c < 1.6) return "low";
+export function congestionLevel(c: number): "low" | "medium" | "high" { //Congestion ko low/medium/high mein badalna
+  if (c < 1.6) return "low"; 
   if (c < 2.3) return "medium";
   return "high";
 }
